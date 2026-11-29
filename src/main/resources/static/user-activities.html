@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>公开抽奖活动</title>
+  <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/bootstrap/4.5.2/css/bootstrap.min.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f2f2f2;
+    }
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 20px 40px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 70px;
+    }
+    .header h2 {
+      font-weight: 600;
+      font-size: 18px;
+      margin: 0;
+    }
+    .header .links a {
+      margin-left: 16px;
+      font-size: 14px;
+      color: #007bff;
+    }
+    .activity-card {
+      background-color: #fff;
+      border-radius: 8px;
+      padding: 20px 24px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+    }
+    .activity-card h4 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #000;
+    }
+    .activity-card p {
+      font-size: 14px;
+      color: #666;
+      margin: 0;
+      line-height: 24px;
+    }
+    .tag-public {
+      display: inline-block;
+      font-size: 12px;
+      padding: 1px 8px;
+      margin-left: 6px;
+      border-radius: 10px;
+      background-color: #eef4ff;
+      color: #007bff;
+      vertical-align: middle;
+    }
+    .empty {
+      text-align: center;
+      color: #999;
+      padding: 60px 0;
+      font-size: 15px;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+    .actions button {
+      margin-left: 8px;
+    }
+    /* 详情弹层 */
+    .overlay {
+      position: fixed;
+      left: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, .45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+    .overlay-box {
+      background: #fff;
+      width: 640px;
+      max-height: 80vh;
+      overflow-y: auto;
+      border-radius: 10px;
+      padding: 24px 28px;
+    }
+    .overlay-box h3 {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .overlay-box .desc {
+      font-size: 13px;
+      color: #999;
+      margin-bottom: 18px;
+    }
+    .overlay-box h4 {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 18px 0 10px;
+      border-left: 3px solid #007bff;
+      padding-left: 8px;
+    }
+    .overlay-box table {
+      width: 100%;
+      font-size: 14px;
+    }
+    .overlay-box table th {
+      color: #999;
+      font-weight: 400;
+      padding: 6px 4px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+    }
+    .overlay-box table td {
+      padding: 6px 4px;
+      border-bottom: 1px solid #f5f5f5;
+      color: #333;
+    }
+    .overlay-close {
+      float: right;
+      cursor: pointer;
+      color: #999;
+      font-size: 20px;
+      line-height: 1;
+    }
+    .tip-empty {
+      color: #bbb;
+      font-size: 13px;
+      padding: 8px 0;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h2>公开抽奖活动</h2>
+    <div class="links">
+      <a href="user-enrollments.html">我的报名</a>
+      <a href="javascript:void(0)" onclick="logout()">退出登录</a>
+    </div>
+  </div>
+  <div id="activityList">
+    <div class="empty">加载中...</div>
+  </div>
+</div>
+
+<!-- 活动详情 / 中奖名单 弹层 -->
+<div id="detailOverlay" class="overlay" style="display:none">
+  <div class="overlay-box">
+    <span class="overlay-close" onclick="closeDetail()">&times;</span>
+    <h3 id="detailName"></h3>
+    <div class="desc" id="detailDesc"></div>
+    <h4>奖品设置</h4>
+    <table>
+      <thead>
+      <tr>
+        <th style="width:80px">奖项</th>
+        <th>奖品</th>
+        <th style="width:70px">数量</th>
+        <th style="width:80px">状态</th>
+      </tr>
+      </thead>
+      <tbody id="detailPrizes"></tbody>
+    </table>
+    <h4>中奖名单</h4>
+    <table>
+      <thead>
+      <tr>
+        <th style="width:110px">中奖者</th>
+        <th>奖品</th>
+        <th style="width:80px">奖项</th>
+        <th style="width:140px">中奖时间</th>
+      </tr>
+      </thead>
+      <tbody id="detailWinners"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+<script>
+    var userToken = localStorage.getItem("user_token");
+    // activityId -> 报名记录，用来决定按钮显示什么
+    var enrollmentMap = {};
+
+    $(document).ready(function () {
+        if (!userToken) {
+            alert("请先登录");
+            location.href = "user-blogin.html";
+            return;
+        }
+        loadMyEnrollments(loadActivities);
+    });
+
+    // 先把"我的报名"拉下来，后面渲染按钮时要用
+    function loadMyEnrollments(callback) {
+        $.ajax({
+            url: '/activity/enrollment/my',
+            type: 'GET',
+            dataType: 'json',
+            headers: {"user_token": userToken},
+            success: function (result) {
+                if (result.code == 200 && result.data) {
+                    result.data.forEach(function (item) {
+                        enrollmentMap[item.activityId] = item;
+                    });
+                }
+                if (callback) callback();
+            },
+            error: function (err) {
+                handleError(err);
+            }
+        });
+    }
+
+    // 拉活动列表，只展示公开制且进行中的
+    function loadActivities() {
+        $.ajax({
+            url: '/activity/find-list',
+            type: 'GET',
+            data: {currentPage: 1, pageSize: 100},
+            dataType: 'json',
+            headers: {"user_token": userToken},
+            success: function (result) {
+                if (result.code != 200) {
+                    alert("查询活动失败！" + result.message);
+                    return;
+                }
+                var records = result.data.records || [];
+                var list = records.filter(function (activity) {
+                    return activity.joinType === 'PUBLIC' && activity.valid;
+                });
+                renderActivities(list);
+            },
+            error: function (err) {
+                handleError(err);
+            }
+        });
+    }
+
+    function renderActivities(list) {
+        var container = document.getElementById('activityList');
+        if (list.length === 0) {
+            container.innerHTML = '<div class="empty">暂时没有进行中的公开活动</div>';
+            return;
+        }
+        var html = '';
+        list.forEach(function (activity) {
+            html += '<div class="activity-card">'
+                + '  <div>'
+                + '    <h4>' + escapeHtml(activity.activityName)
+                + '      <span class="tag-public">公开制</span></h4>'
+                + '    <p>' + escapeHtml(activity.description) + '</p>'
+                + '  </div>'
+                + '  <div class="actions">'
+                + '    <button class="btn btn-outline-primary btn-sm" onclick="openDetail('
+                + activity.activityId + ')">详情</button>'
+                + renderButton(activity.activityId)
+                + '  </div>'
+                + '</div>';
+        });
+        container.innerHTML = html;
+    }
+
+    function renderButton(activityId) {
+        var enrollment = enrollmentMap[activityId];
+        if (!enrollment) {
+            return '<button class="btn btn-primary btn-sm" onclick="enroll('
+                + activityId + ')">报名</button>';
+        }
+        if (enrollment.status === 'PENDING') {
+            return '<button class="btn btn-secondary btn-sm" disabled>待审核</button>';
+        }
+        if (enrollment.status === 'APPROVED') {
+            return '<button class="btn btn-success btn-sm" disabled>已通过</button>';
+        }
+        return '<button class="btn btn-outline-secondary btn-sm" disabled>已拒绝</button>';
+    }
+
+    function enroll(activityId) {
+        if (!confirm('确定报名这个活动吗？')) {
+            return;
+        }
+        $.ajax({
+            url: '/activity/enroll',
+            type: 'POST',
+            contentType: 'application/json',
+            dataType: 'json',
+            headers: {"user_token": userToken},
+            data: JSON.stringify({activityId: activityId}),
+            success: function (result) {
+                if (result.code != 200) {
+                    alert("报名失败：" + result.message);
+                    return;
+                }
+                alert("报名成功，等待管理员审核");
+                enrollmentMap = {};
+                loadMyEnrollments(loadActivities);
+            },
+            error: function (err) {
+                handleError(err);
+            }
+        });
+    }
+
+    function logout() {
+        localStorage.removeItem("user_token");
+        localStorage.removeItem("user_identity");
+        location.href = "user-blogin.html";
+    }
+
+    // ===== 活动详情 + 中奖名单 =====
+    function openDetail(activityId) {
+        document.getElementById('detailOverlay').style.display = 'flex';
+        document.getElementById('detailName').textContent = '加载中...';
+        document.getElementById('detailDesc').textContent = '';
+        document.getElementById('detailPrizes').innerHTML = '';
+        document.getElementById('detailWinners').innerHTML = '';
+
+        $.ajax({
+            url: '/activity-detail/find',
+            type: 'GET',
+            data: {activityId: activityId},
+            dataType: 'json',
+            headers: {"user_token": userToken},
+            success: function (result) {
+                if (result.code != 200) {
+                    alert("获取活动详情失败：" + result.message);
+                    closeDetail();
+                    return;
+                }
+                renderDetail(result.data);
+            },
+            error: function (err) {
+                handleError(err);
+                closeDetail();
+            }
+        });
+        loadWinners(activityId);
+    }
+
+    function renderDetail(detail) {
+        document.getElementById('detailName').textContent = detail.activityName || '';
+        document.getElementById('detailDesc').textContent = detail.description || '';
+
+        var prizes = detail.prizes || [];
+        var prizeHtml = '';
+        prizes.forEach(function (prize) {
+            prizeHtml += '<tr>'
+                + '<td>' + escapeHtml(prize.prizeTierName) + '</td>'
+                + '<td>' + escapeHtml(prize.name) + '</td>'
+                + '<td>' + prize.prizeAmount + ' 份</td>'
+                + '<td>' + (prize.valid ? '待抽取' : '已抽完') + '</td>'
+                + '</tr>';
+        });
+        document.getElementById('detailPrizes').innerHTML = prizeHtml
+            || '<tr><td colspan="4" class="tip-empty">暂无奖品</td></tr>';
+    }
+
+    function loadWinners(activityId) {
+        $.ajax({
+            url: '/winning-records/show',
+            type: 'POST',
+            contentType: 'application/json',
+            dataType: 'json',
+            headers: {"user_token": userToken},
+            data: JSON.stringify({activityId: activityId}),
+            success: function (result) {
+                var tbody = document.getElementById('detailWinners');
+                if (result.code != 200) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="tip-empty">中奖名单查询失败</td></tr>';
+                    return;
+                }
+                var records = result.data || [];
+                if (records.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="tip-empty">还没有人中奖</td></tr>';
+                    return;
+                }
+                var html = '';
+                records.forEach(function (record) {
+                    html += '<tr>'
+                        + '<td>' + escapeHtml(record.winnerName) + '</td>'
+                        + '<td>' + escapeHtml(record.prizeName) + '</td>'
+                        + '<td>' + escapeHtml(record.prizeTier) + '</td>'
+                        + '<td>' + formatTime(record.winningTime) + '</td>'
+                        + '</tr>';
+                });
+                tbody.innerHTML = html;
+            },
+            error: function () {
+                document.getElementById('detailWinners').innerHTML =
+                    '<tr><td colspan="4" class="tip-empty">中奖名单查询失败</td></tr>';
+            }
+        });
+    }
+
+    function closeDetail() {
+        document.getElementById('detailOverlay').style.display = 'none';
+    }
+
+    function formatTime(value) {
+        if (!value) return '-';
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return value;
+        function pad(n) { return ('0' + n).slice(-2); }
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+            + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+    }
+
+    function escapeHtml(text) {
+        if (text === null || text === undefined) return '';
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function handleError(err) {
+        console.log(err);
+        if (err != null && err.status == 401) {
+            alert("登录已过期，请重新登录");
+            location.href = "user-blogin.html";
+        }
+    }
+</script>
+</body>
+</html>

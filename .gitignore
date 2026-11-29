@@ -1,0 +1,52 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### 本地真实配置（含数据库 / 云账号密码，绝对不能提交）###
+src/main/resources/application-dev.yaml
+src/main/resources/application-test.yaml
+src/main/resources/application-local.yaml
+
+### 含真实账号数据的数据库导出（仓库里只保留 db/schema.sql 结构）###
+lottery_system.sql
+*.sql.gz
+
+### 运行时产物 ###
+logs/
+*.log
+
+### 助手工作目录 ###
+.workbuddy/
+
+### 上传的图片 ###
+pic/

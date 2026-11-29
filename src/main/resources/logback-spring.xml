@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration scan="true" scanPeriod="60 seconds" debug="false">
+
+    <springProfile name="dev">
+        <!-- 输出到控制台 -->
+        <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>%d{HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n%ex</pattern>
+            </encoder>
+        </appender>
+        <root level="info">
+            <appender-ref ref="console" />
+        </root>
+    </springProfile>
+
+    <springProfile name="prod,test">
+        <!-- ERROR级别的日志放在logErrorDir目录下，INFO级别的日志放在logInfoDir目录下 -->
+        <property name="logback.logErrorDir" value="/root/lottery-system/logs/error"/>
+        <property name="logback.logInfoDir" value="/root/lottery-system/logs/info"/>
+        <property name="logback.appName" value="lotterySystem"/>
+        <contextName>${logback.appName}</contextName>
+
+        <!-- ERROR级别的日志配置 -->
+        <appender name="fileErrorLog" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <!--
+                日志名称，如果没有File属性，那么只会使用FileNamePattern的文件路径规则
+                如果同时有<File>和<FileNamePattern>，当天日志是<File>，次日会自动归档为日期命名文件
+                即<File>始终保存当天的日志
+            -->
+            <File>${logback.logErrorDir}/error.log</File>
+            <!-- 日志级别过滤器，保证error日志文件中只记录ERROR级别日志 -->
+            <filter class="ch.qos.logback.classic.filter.LevelFilter">
+                <level>ERROR</level>
+                <onMatch>ACCEPT</onMatch>
+                <onMismatch>DENY</onMismatch>
+            </filter>
+            <!-- 按天滚动的时间滚动策略 -->
+            <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+                <!-- 日志归档路径与命名规则，按天切分日志文件，避免单文件过大 -->
+                <FileNamePattern>${logback.logErrorDir}/error.%d{yyyy-MM-dd}.log</FileNamePattern>
+                <!-- 只保留最近14天的日志 -->
+                <maxHistory>14</maxHistory>
+                <!-- 日志文件总大小上限，超过后自动删除最旧日志 -->
+                <!--<totalSizeCap>1GB</totalSizeCap>-->
+            </rollingPolicy>
+            <!-- 日志输出格式与编码 -->
+            <encoder>
+                <charset>UTF-8</charset>
+                <pattern>%d [%thread] %-5level %logger{36} %line - %msg%n%ex</pattern>
+            </encoder>
+        </appender>
+
+        <!-- INFO级别的日志配置 -->
+        <appender name="fileInfoLog" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <File>${logback.logInfoDir}/info.log</File>
+            <!-- 日志级别过滤器，保证info日志文件中只记录INFO级别日志 -->
+            <filter class="ch.qos.logback.classic.filter.LevelFilter">
+                <level>INFO</level>
+                <onMatch>ACCEPT</onMatch>
+                <onMismatch>DENY</onMismatch>
+            </filter>
+            <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+                <FileNamePattern>${logback.logInfoDir}/info.%d{yyyy-MM-dd}.log</FileNamePattern>
+                <maxHistory>14</maxHistory>
+                <!--<totalSizeCap>1GB</totalSizeCap>-->
+            </rollingPolicy>
+            <encoder>
+                <charset>UTF-8</charset>
+                <pattern>%d [%thread] %-5level %logger{36} %line - %msg%n%ex</pattern>
+            </encoder>
+        </appender>
+
+        <root level="info">
+            <appender-ref ref="fileErrorLog" />
+            <appender-ref ref="fileInfoLog"/>
+        </root>
+    </springProfile>
+
+</configuration>

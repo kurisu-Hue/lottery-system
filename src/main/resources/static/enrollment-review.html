@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>报名审核</title>
+  <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/bootstrap/4.5.2/css/bootstrap.min.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #ffffff;
+    }
+    .review-page {
+      padding: 0 30px;
+    }
+    .review-page h2 {
+      font-weight: 600;
+      font-size: 18px;
+      color: #000000;
+      height: 70px;
+      display: flex;
+      align-items: center;
+      margin-bottom: 0;
+    }
+    .review-page .sub-title {
+      font-size: 14px;
+      color: #999999;
+      margin-bottom: 16px;
+    }
+    .table thead th {
+      background-color: #f7f7f7;
+      font-weight: 600;
+      font-size: 15px;
+      color: #666666;
+      border-top: none;
+      white-space: nowrap;
+    }
+    .table td {
+      vertical-align: middle;
+      font-size: 14px;
+      color: #333333;
+    }
+    .status-pending {
+      color: #e6a23c;
+    }
+    .status-approved {
+      color: #52c41a;
+    }
+    .status-rejected {
+      color: #999999;
+    }
+  </style>
+</head>
+<body>
+<div class="review-page">
+  <h2 id="pageTitle">报名审核</h2>
+  <div class="sub-title">同意后该用户会加入活动参与名单，可以参与抽奖；拒绝则不影响名单。</div>
+  <table class="table">
+    <thead>
+    <tr>
+      <th>报名人</th>
+      <th>用户ID</th>
+      <th>报名时间</th>
+      <th>状态</th>
+      <th>备注</th>
+      <th>操作</th>
+    </tr>
+    </thead>
+    <tbody id="enrollmentList">
+    <!-- 报名记录动态插入这里 -->
+    </tbody>
+  </table>
+</div>
+
+<script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+<script>
+    var params = new URLSearchParams(window.location.search);
+    var activityId = params.get('activityId');
+    var activityName = params.get('activityName');
+    var userToken = localStorage.getItem("user_token");
+
+    $(document).ready(function () {
+        if (activityName) {
+            //URLSearchParams.get() 已经解码过，这里不能再 decodeURIComponent，否则名字里带 % 会抛错
+            document.getElementById('pageTitle').textContent = activityName + ' — 报名审核';
+        }
+        if (!activityId) {
+            alert('缺少活动id，无法查询报名记录');
+            return;
+        }
+        fetchEnrollments();
+    });
+
+    // 查询某个活动的报名列表
+    function fetchEnrollments() {
+        $.ajax({
+            url: '/activity/enrollment/list',
+            type: 'GET',
+            data: {activityId: activityId},
+            dataType: 'json',
+            headers: {"user_token": userToken},
+            success: function (result) {
+                if (result.code != 200) {
+                    alert("查询报名列表失败！" + result.message);
+                    return;
+                }
+                renderEnrollments(result.data);
+            },
+            error: function (err) {
+                handleError(err);
+            }
+        });
+    }
+
+    function renderEnrollments(list) {
+        var html = '';
+        if (!list || list.length === 0) {
+            html = '<tr><td colspan="6" class="text-center text-muted py-4">暂无报名记录</td></tr>';
+        } else {
+            list.forEach(function (item) {
+                var ops;
+                if (item.status === 'PENDING') {
+                    ops = '<button class="btn btn-sm btn-success mr-2" onclick="reviewEnrollment('
+                        + item.enrollmentId + ', true)">同意</button>'
+                        + '<button class="btn btn-sm btn-outline-danger" onclick="reviewEnrollment('
+                        + item.enrollmentId + ', false)">拒绝</button>';
+                } else {
+                    ops = '<span class="text-muted">已处理</span>';
+                }
+                html += '<tr>'
+                    + '<td>' + escapeHtml(item.userName) + '</td>'
+                    + '<td>' + item.userId + '</td>'
+                    + '<td>' + formatTime(item.enrollTime) + '</td>'
+                    + '<td class="' + statusClass(item.status) + '">' + escapeHtml(item.statusName) + '</td>'
+                    + '<td>' + (item.remark ? escapeHtml(item.remark) : '-') + '</td>'
+                    + '<td>' + ops + '</td>'
+                    + '</tr>';
+            });
+        }
+        document.getElementById('enrollmentList').innerHTML = html;
+    }
+
+    // 审核：approve=true 同意 / false 拒绝
+    function reviewEnrollment(enrollmentId, approve) {
+        var remark = '';
+        if (approve) {
+            if (!confirm('确定同意这条报名吗？同意后该用户会进入活动参与名单。')) {
+                return;
+            }
+        } else {
+            var input = prompt('请输入拒绝原因（可留空）');
+            if (input === null) {
+                return;   // 点取消
+            }
+            remark = input;
+        }
+
+        $.ajax({
+            url: '/activity/enrollment/review',
+            type: 'POST',
+            contentType: 'application/json',
+            dataType: 'json',
+            headers: {"user_token": userToken},
+            data: JSON.stringify({enrollmentId: enrollmentId, approve: approve, remark: remark}),
+            success: function (result) {
+                if (result.code != 200) {
+                    alert("审核失败！" + result.message);
+                    return;
+                }
+                alert(approve ? '已同意，该用户已加入参与名单' : '已拒绝');
+                fetchEnrollments();
+            },
+            error: function (err) {
+                handleError(err);
+            }
+        });
+    }
+
+    function statusClass(status) {
+        if (status === 'APPROVED') return 'status-approved';
+        if (status === 'REJECTED') return 'status-rejected';
+        return 'status-pending';
+    }
+
+    function formatTime(value) {
+        if (!value) return '-';
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return value;
+        function pad(n) { return ('0' + n).slice(-2); }
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+            + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
+    }
+
+    function escapeHtml(text) {
+        if (text === null || text === undefined) return '';
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function handleError(err) {
+        console.log(err);
+        if (err != null && err.status == 401) {
+            alert("用户未登录, 即将跳转到登录页!");
+            window.location.href = "/blogin.html";
+            window.parent.location.href = "/blogin.html";
+        } else if (err != null && err.status == 403) {
+            alert("无权限访问，请用管理员账号登录");
+        }
+    }
+</script>
+</body>
+</html>

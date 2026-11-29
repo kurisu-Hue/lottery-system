@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>我的报名</title>
+  <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/bootstrap/4.5.2/css/bootstrap.min.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f2f2f2;
+    }
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 20px 40px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 70px;
+    }
+    .header h2 {
+      font-weight: 600;
+      font-size: 18px;
+      margin: 0;
+    }
+    .header .links a {
+      margin-left: 16px;
+      font-size: 14px;
+      color: #007bff;
+    }
+    .table {
+      background-color: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .table thead th {
+      background-color: #f7f7f7;
+      font-weight: 600;
+      font-size: 15px;
+      color: #666;
+      border-top: none;
+      white-space: nowrap;
+    }
+    .table td {
+      vertical-align: middle;
+      font-size: 14px;
+      color: #333;
+    }
+    .status-pending {
+      color: #e6a23c;
+    }
+    .status-approved {
+      color: #52c41a;
+    }
+    .status-rejected {
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h2>我的报名</h2>
+    <div class="links">
+      <a href="user-activities.html">返回活动列表</a>
+      <a href="javascript:void(0)" onclick="logout()">退出登录</a>
+    </div>
+  </div>
+  <table class="table">
+    <thead>
+    <tr>
+      <th>活动名称</th>
+      <th>报名时间</th>
+      <th>审核状态</th>
+      <th>备注</th>
+    </tr>
+    </thead>
+    <tbody id="enrollmentList">
+    <tr>
+      <td colspan="4" class="text-center text-muted py-4">加载中...</td>
+    </tr>
+    </tbody>
+  </table>
+</div>
+
+<script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+<script>
+    var userToken = localStorage.getItem("user_token");
+
+    $(document).ready(function () {
+        if (!userToken) {
+            alert("请先登录");
+            location.href = "user-blogin.html";
+            return;
+        }
+        loadEnrollments();
+    });
+
+    function loadEnrollments() {
+        $.ajax({
+            url: '/activity/enrollment/my',
+            type: 'GET',
+            dataType: 'json',
+            headers: {"user_token": userToken},
+            success: function (result) {
+                if (result.code != 200) {
+                    alert("查询失败！" + result.message);
+                    return;
+                }
+                render(result.data);
+            },
+            error: function (err) {
+                handleError(err);
+            }
+        });
+    }
+
+    function render(list) {
+        var tbody = document.getElementById('enrollmentList');
+        if (!list || list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">'
+                + '还没有报名任何活动</td></tr>';
+            return;
+        }
+        var html = '';
+        list.forEach(function (item) {
+            html += '<tr>'
+                + '<td>' + escapeHtml(item.activityName) + '</td>'
+                + '<td>' + formatTime(item.enrollTime) + '</td>'
+                + '<td class="' + statusClass(item.status) + '">'
+                + escapeHtml(item.statusName) + '</td>'
+                + '<td>-</td>'
+                + '</tr>';
+        });
+        tbody.innerHTML = html;
+    }
+
+    function statusClass(status) {
+        if (status === 'APPROVED') return 'status-approved';
+        if (status === 'REJECTED') return 'status-rejected';
+        return 'status-pending';
+    }
+
+    function formatTime(value) {
+        if (!value) return '-';
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return value;
+        function pad(n) { return ('0' + n).slice(-2); }
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+            + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+    }
+
+    function escapeHtml(text) {
+        if (text === null || text === undefined) return '';
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function logout() {
+        localStorage.removeItem("user_token");
+        localStorage.removeItem("user_identity");
+        location.href = "user-blogin.html";
+    }
+
+    function handleError(err) {
+        console.log(err);
+        if (err != null && err.status == 401) {
+            alert("登录已过期，请重新登录");
+            location.href = "user-blogin.html";
+        }
+    }
+</script>
+</body>
+</html>
